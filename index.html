@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>선생님 몰래 맛동산 먹기</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css" />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Galmuri11", "Apple SD Gothic Neo", sans-serif;
+        background:
+          repeating-conic-gradient(#241a2e 0% 25%, #2b1f36 0% 50%) 0 0 / 16px 16px;
+        color: #2b2118;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+      button { font-family: inherit; cursor: pointer; }
+
+      .game {
+        max-width: 980px;
+        margin: 0 auto;
+        height: 100dvh;
+        min-height: 560px;
+        display: flex;
+        flex-direction: column;
+        background: #f7e3b8;
+        box-shadow: 0 0 0 4px #17101f, 0 0 60px rgba(0,0,0,.6);
+      }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        background: #3a2a4d;
+        background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 4px, transparent 4px 8px);
+        color: #ffe9c4;
+        border-bottom: 4px solid #17101f;
+        flex-wrap: wrap;
+        z-index: 5;
+      }
+      .hud .spacer { margin-right: auto; }
+      .chip {
+        background: #241a33;
+        border: 3px solid #17101f;
+        box-shadow: inset 0 0 0 2px rgba(255,233,196,.25), 3px 3px 0 rgba(0,0,0,.45);
+        padding: 4px 10px;
+        font-size: 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 34px;
+        white-space: nowrap;
+      }
+      .chip b { font-family: "Galmuri14", "Galmuri11", sans-serif; font-size: 16px; color: #ffd94d; }
+      .chip .hearts { letter-spacing: 3px; font-size: 16px; color: #ff5a6e; text-shadow: 2px 2px 0 #7a1220; }
+      .chip .hearts .lost { color: #5a4a66; text-shadow: none; }
+      .chip.combo { color: #ffb340; visibility: hidden; }
+      .chip.combo.on { visibility: visible; }
+      .mute-btn {
+        background: #241a33;
+        border: 3px solid #17101f;
+        box-shadow: inset 0 0 0 2px rgba(255,233,196,.25), 3px 3px 0 rgba(0,0,0,.45);
+        color: #ffe9c4;
+        width: 40px; height: 34px;
+        font-size: 16px;
+        display: grid; place-items: center;
+        padding: 0;
+      }
+      .mute-btn:active { transform: translate(2px,2px); box-shadow: inset 0 0 0 2px rgba(255,233,196,.25), 1px 1px 0 rgba(0,0,0,.45); }
+
+      /* ---------- Stage ---------- */
+      .stage {
+        position: relative;
+        flex: 1;
+        min-height: 340px;
+        overflow: hidden;
+        background: #f7e3b8;
+        cursor: pointer;
+      }
+      .stage canvas.scene {
+        position: absolute; inset: 0;
+        width: 100%; height: 100%;
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      .stage::after {
+        content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 25;
+        background: repeating-linear-gradient(to bottom, rgba(30,16,40,.05) 0 2px, transparent 2px 4px);
+      }
+      .stage.shake { animation: shake .4s steps(6) ; }
+      @keyframes shake {
+        0%,100% { transform: translate(0,0); }
+        20% { transform: translate(-8px,4px); }
+        40% { transform: translate(8px,-4px); }
+        60% { transform: translate(-6px,-2px); }
+        80% { transform: translate(6px,2px); }
+      }
+      .danger-frame {
+        position: absolute; inset: 0; pointer-events: none; z-index: 26;
+        box-shadow: inset 0 0 0 0 rgba(214,40,30,0);
+      }
+      .stage.warning .danger-frame { box-shadow: inset 0 0 0 6px rgba(240,165,0,.85); animation: frameblink .3s steps(2) infinite; }
+      .stage.looking .danger-frame { box-shadow: inset 0 0 0 8px rgba(214,40,30,.9); animation: frameblink .24s steps(2) infinite; }
+      @keyframes frameblink { 50% { opacity: .35; } }
+
+      /* speech bubble (teacher dialogue) */
+      .speech {
+        position: absolute;
+        background: #fffdf4;
+        border: 4px solid #2b2118;
+        box-shadow: 5px 5px 0 rgba(43,33,24,.35);
+        padding: 8px 12px;
+        font-family: "Galmuri14", "Galmuri11", sans-serif;
+        font-size: clamp(15px, 2.8vw, 21px);
+        white-space: nowrap;
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity .08s steps(2), transform .08s steps(2);
+        z-index: 30;
+        pointer-events: none;
+      }
+      .speech::before, .speech::after {
+        content: ""; position: absolute; left: 22px;
+        width: 12px; height: 12px; background: #fffdf4;
+      }
+      .speech::before { bottom: -16px; border-left: 4px solid #2b2118; border-bottom: 4px solid #2b2118; }
+      .speech::after { bottom: -24px; left: 14px; width: 8px; height: 8px; border-left: 4px solid #2b2118; border-bottom: 4px solid #2b2118; }
+      .speech.show { opacity: 1; transform: translateY(0); }
+      .speech.alert { background: #ffe1dc; color: #b3261a; }
+      .speech.alert::before, .speech.alert::after { background: #ffe1dc; }
+
+      /* flying snack pieces + crumbs (square pixels) */
+      .piece {
+        position: absolute; z-index: 28; pointer-events: none;
+        width: 16px; height: 12px;
+        background:
+          linear-gradient(135deg, #f0b269 0 40%, #c47c33 40% 75%, #9a5a20 75%);
+        box-shadow: inset -3px -3px 0 rgba(90,45,0,.45), 2px 2px 0 rgba(90,45,0,.25);
+      }
+      .crumb {
+        position: absolute; z-index: 28; pointer-events: none;
+        width: 6px; height: 6px; background: #c98a45;
+        box-shadow: 2px 2px 0 rgba(90,45,0,.3);
+      }
+      .float-score {
+        position: absolute; z-index: 31; pointer-events: none;
+        font-family: "Galmuri14", "Galmuri11", sans-serif; color: #e05f14;
+        text-shadow: 3px 3px 0 #fff3d6; font-size: 21px;
+        animation: floatup .9s steps(9) forwards;
+      }
+      @keyframes floatup { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-54px); opacity: 0; } }
+      .confetti-piece { position:absolute; z-index: 32; pointer-events:none; }
+
+      /* overlays */
+      .overlay {
+        position: absolute; inset: 0; z-index: 40;
+        background: rgba(36,22,48,.55);
+        display: grid; place-items: center; padding: 12px;
+      }
+      .overlay[hidden] { display: none; }
+      .panel {
+        background: #fff8e9;
+        border: 4px solid #2b2118;
+        box-shadow: inset 0 0 0 4px #f3d9a4, 10px 10px 0 rgba(23,16,31,.5);
+        padding: 16px 20px; text-align: center; max-width: 470px; width: 100%;
+        max-height: 100%; overflow-y: auto;
+        animation: pop .24s steps(4);
+      }
+      @keyframes pop { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      .panel h1 {
+        font-family: "Galmuri14", "Galmuri11", sans-serif; font-weight: 700;
+        margin: 0 0 4px; font-size: clamp(24px,5vw,33px); line-height: 1.25;
+        text-shadow: 3px 3px 0 #f3d9a4;
+      }
+      .panel h1 .accent { color: #e05f14; }
+      .panel p { margin: 4px 0; font-size: 14.5px; line-height: 1.55; }
+      .panel .howto {
+        text-align: left; background: #f7e8cb;
+        border: 3px solid #d9b078;
+        box-shadow: inset 0 0 0 3px #fff8e9;
+        padding: 9px 13px; margin: 10px 0 0; font-size: 13.5px; line-height: 1.75;
+      }
+      .panel .howto b { color: #c1440e; }
+      .panel .howto .px { color: #e05f14; }
+      .panel .result-score {
+        font-family: "Galmuri14", "Galmuri11", sans-serif; font-weight: 700;
+        font-size: 46px; color: #e05f14; line-height: 1.2;
+        text-shadow: 3px 3px 0 #f3d9a4;
+      }
+      .panel .result-rows { display:flex; gap:8px; justify-content:center; margin:12px 0 4px; flex-wrap:wrap; }
+      .panel .result-rows span { background:#f7e8cb; border:3px solid #d9b078; padding:5px 12px; font-size:15px; }
+      .big-btn {
+        font-family: "Galmuri14", "Galmuri11", sans-serif; font-weight: 700; font-size: 21px;
+        background: #f2821d; color: #fff;
+        border: 4px solid #2b2118;
+        padding: 10px 36px; margin-top: 12px; min-height: 52px;
+        box-shadow: inset 0 -8px 0 rgba(140,60,0,.45), inset 0 6px 0 rgba(255,255,255,.35), 6px 6px 0 #2b2118;
+        text-shadow: 2px 2px 0 rgba(120,40,0,.55);
+      }
+      .big-btn:active { transform: translate(4px,4px); box-shadow: inset 0 -8px 0 rgba(140,60,0,.45), inset 0 6px 0 rgba(255,255,255,.35), 2px 2px 0 #2b2118; }
+      .sub-btn {
+        font-family: "Galmuri14", "Galmuri11", sans-serif; font-weight: 700; font-size: 16px;
+        background: #fff8e9; color: #8a4a12; border: 3px solid #2b2118;
+        padding: 8px 18px; margin: 12px 0 0 8px; min-height: 48px;
+        box-shadow: 4px 4px 0 #2b2118;
+      }
+      .sub-btn:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 #2b2118; }
+
+      /* snack picker */
+      .snack-picker { margin-top: 10px; }
+      .snack-picker .picker-label {
+        font-family: "Galmuri14", "Galmuri11", sans-serif; font-weight: 700;
+        font-size: 15px; margin-bottom: 7px; color: #8a4a12;
+      }
+      .snack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+      .snack-btn {
+        background: #f7e8cb; border: 3px solid #d9b078; color: #2b2118;
+        padding: 7px 2px 6px; min-height: 64px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+        font-size: 14px; line-height: 1.2;
+        box-shadow: inset 0 0 0 2px #fff8e9;
+      }
+      .snack-btn .bag-icon {
+        width: 26px; height: 30px; position: relative; flex: none;
+        background: var(--bag);
+        box-shadow: inset -6px 0 0 var(--bag-dark), inset 5px 0 0 rgba(255,255,255,.35), 2px 2px 0 rgba(43,33,24,.3);
+      }
+      .snack-btn .bag-icon::before, .snack-btn .bag-icon::after {
+        content: ""; position: absolute; left: 0; right: 0; height: 4px;
+        background: repeating-linear-gradient(90deg, var(--bag-dark) 0 3px, var(--bag) 3px 6px);
+      }
+      .snack-btn .bag-icon::before { top: 0; }
+      .snack-btn .bag-icon::after { bottom: 0; }
+      .snack-btn .bag-icon i {
+        position: absolute; left: 3px; right: 3px; top: 9px; height: 11px;
+        background: #fff3d6;
+        box-shadow: inset 0 -4px 0 rgba(180,120,40,.35);
+      }
+      .snack-btn[aria-pressed="true"] {
+        background: #ffe3ae; border-color: #c1440e; color: #8a2f05;
+        box-shadow: inset 0 0 0 2px #fff8e9, 3px 3px 0 rgba(43,33,24,.45);
+        font-weight: 700;
+      }
+      .snack-btn:active { transform: translate(2px,2px); }
+
+      /* ---------- Controls ---------- */
+      .controls {
+        background: #3a2a4d;
+        background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 4px, transparent 4px 8px);
+        color: #ffe9c4;
+        border-top: 4px solid #17101f;
+        padding: 12px 16px calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        z-index: 5;
+      }
+      .meters { display: flex; gap: 14px; align-items: center; margin-bottom: 11px; }
+      .meter { flex: 1; }
+      .meter label { display:flex; justify-content:space-between; font-size: 14px; margin-bottom: 5px; }
+      .meter label b { font-family:"Galmuri14","Galmuri11",sans-serif; font-size:15px; color:#ffd94d; }
+      .bar {
+        height: 18px; background: #241a33;
+        border: 3px solid #17101f;
+        box-shadow: inset 0 0 0 2px rgba(255,233,196,.2);
+        overflow: hidden; position: relative;
+      }
+      .bar i { display:block; height:100%; transition: width .12s steps(6); }
+      .bar.snack i {
+        width: 0%;
+        background: repeating-linear-gradient(90deg, #ffb340 0 12px, #f2821d 12px 16px);
+      }
+      .bar.time i {
+        width: 100%;
+        background: repeating-linear-gradient(90deg, #8fd96b 0 12px, #57a83e 12px 16px);
+      }
+      .bar.time.low i { background: repeating-linear-gradient(90deg, #ff8a6b 0 12px, #d63a24 12px 16px); }
+      .eat-btn {
+        width: 100%; min-height: 72px;
+        font-family: "Galmuri14", "Galmuri11", sans-serif; font-weight: 700;
+        font-size: clamp(23px, 5vw, 30px);
+        background: #ffb340; color: #5c2a05;
+        border: 4px solid #17101f;
+        box-shadow: inset 0 -10px 0 rgba(180,90,0,.5), inset 0 8px 0 rgba(255,255,255,.45), 0 8px 0 #17101f;
+        touch-action: none; -webkit-user-select: none; user-select: none;
+        text-shadow: 2px 2px 0 rgba(255,243,214,.8);
+      }
+      .eat-btn.held {
+        transform: translateY(7px);
+        box-shadow: inset 0 -6px 0 rgba(180,90,0,.5), inset 0 8px 0 rgba(255,255,255,.45), 0 1px 0 #17101f;
+        background: #ffcf7d;
+      }
+      .eat-btn:disabled { opacity: .55; }
+      .hint { text-align:center; font-size: 13.5px; opacity:.9; margin-top: 10px; }
+      .hint kbd {
+        background: #241a33; border:2px solid rgba(255,233,196,.5);
+        box-shadow: 0 3px 0 rgba(0,0,0,.5);
+        padding: 0 7px; font-family: inherit;
+      }
+      @media (max-width: 640px) {
+        .hud { padding: 8px 10px; gap: 6px; }
+        .chip { padding: 3px 8px; font-size: 13px; min-height: 32px; }
+        .panel { padding: 14px 14px; }
+        .snack-btn { min-height: 60px; font-size: 13.5px; }
+        .meters { gap: 10px; }
+      }
+      @media (max-height: 720px) {
+        .panel { padding: 12px 16px; }
+        .panel h1 { font-size: clamp(21px, 4.5vw, 27px); }
+        .panel p { font-size: 13.5px; }
+        .panel .howto { font-size: 12.5px; line-height: 1.6; padding: 7px 11px; }
+        .snack-picker { margin-top: 8px; }
+        .snack-btn { min-height: 56px; padding: 5px 2px 4px; }
+        .snack-btn .bag-icon { width: 22px; height: 25px; }
+        .snack-btn .bag-icon i { top: 7px; height: 9px; }
+        .big-btn { min-height: 48px; margin-top: 10px; font-size: 19px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .stage.shake, .stage.warning .danger-frame, .stage.looking .danger-frame { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="game">
+      <header class="hud">
+        <span class="chip combo" id="comboChip">콤보 <b id="comboVal">×1</b></span>
+        <span class="spacer"></span>
+        <span class="chip">레벨 <b id="levelVal">1</b></span>
+        <span class="chip">점수 <b id="scoreVal">0</b></span>
+        <span class="chip"><span class="hearts" id="heartsVal">♥♥♥</span></span>
+        <button class="mute-btn" id="muteBtn" type="button" aria-label="소리 끄기">♪</button>
+      </header>
+
+      <section class="stage writing" id="stage" aria-label="교실 게임 화면">
+        <canvas class="scene" id="scene"></canvas>
+        <div class="speech" id="speech">흠?</div>
+        <div class="danger-frame"></div>
+
+        <div class="overlay" id="startOverlay">
+          <div class="panel">
+            <h1>선생님 몰래 <span class="accent" id="titleSnack">맛동산</span> 먹기</h1>
+            <p>수업 시간, 책상 밑 <span id="introSnack">맛동산</span> 한 봉지. 선생님 눈치 보며 다 먹어치우자!</p>
+            <div class="snack-picker">
+              <div class="picker-label">오늘 몰래 먹을 과자 고르기</div>
+              <div class="snack-grid" id="snackGrid" role="group" aria-label="과자 선택"></div>
+            </div>
+            <div class="howto">
+              <span class="px">■</span> <b>꾹 누르고 있으면</b> <span id="howtoSnack">맛동산을</span> 먹어요<br/>
+              <span class="px">■</span> 선생님이 <b>돌아보면 즉시 손 떼기!</b> 가끔은 <b>경고 없이 바로 뒤돌아요</b><br/>
+              <span class="px">■</span> 돌아갔다가 다시 휙! 속지 마세요 · 들키면 하트 하나가 사라져요
+            </div>
+            <button class="big-btn" id="startBtn" type="button">수업 시작!</button>
+          </div>
+        </div>
+
+        <div class="overlay" id="endOverlay" hidden>
+          <div class="panel">
+            <h1 id="endTitle">들켰다!</h1>
+            <p id="endMsg">선생님한테 맛동산을 뺏겼어요…</p>
+            <div class="result-score" id="endScore">0점</div>
+            <div class="result-rows">
+              <span id="endLevel">레벨 1</span>
+              <span id="endBags">맛동산 0봉지</span>
+              <span id="endBest">최고 0점</span>
+            </div>
+            <button class="big-btn" id="retryBtn" type="button">다시 도전!</button><button class="sub-btn" id="changeSnackBtn" type="button">과자 바꾸기</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="controls">
+        <div class="meters">
+          <div class="meter">
+            <label><span id="meterSnack">맛동산</span><b id="snackPct">0%</b></label>
+            <div class="bar snack"><i id="snackBar"></i></div>
+          </div>
+          <div class="meter">
+            <label><span>수업 종료까지</span><b id="timeVal">55초</b></label>
+            <div class="bar time" id="timeBarWrap"><i id="timeBar"></i></div>
+          </div>
+        </div>
+        <button class="eat-btn" id="eatBtn" type="button" aria-label="꾹 눌러서 맛동산 먹기">꾹 눌러서 먹기</button>
+        <div class="hint">버튼이나 화면을 <b>꾹 누르고</b> 있으면 먹어요 · 키보드 <kbd>스페이스</kbd>도 돼요</div>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var stage = document.getElementById("stage");
+        var canvas = document.getElementById("scene");
+        var ctx = canvas.getContext("2d");
+        var speech = document.getElementById("speech");
+        var eatBtn = document.getElementById("eatBtn");
+        var scoreVal = document.getElementById("scoreVal");
+        var levelVal = document.getElementById("levelVal");
+        var heartsVal = document.getElementById("heartsVal");
+        var comboChip = document.getElementById("comboChip");
+        var comboVal = document.getElementById("comboVal");
+        var snackBar = document.getElementById("snackBar");
+        var snackPct = document.getElementById("snackPct");
+        var timeBar = document.getElementById("timeBar");
+        var timeBarWrap = document.getElementById("timeBarWrap");
+        var timeVal = document.getElementById("timeVal");
+        var startOverlay = document.getElementById("startOverlay");
+        var endOverlay = document.getElementById("endOverlay");
+
+        var SNACKS = [
+          { id: "matdongsan", name: "맛동산", sub: "고소 달콤", bag: "#f2821d", bagLight: "#ffb340", bagDark: "#c95e0e", label: "#c1440e", deco: "peanut", piece: "#c47c33", pieceLight: "#f0b269", pieceDark: "#9a5a20", pw: 16, ph: 12, round: false },
+          { id: "sunchip", name: "썬칩", sub: "바삭 고소", bag: "#d63a24", bagLight: "#f0663d", bagDark: "#a82314", label: "#b3261a", deco: "sun", piece: "#f2c14e", pieceLight: "#ffe08a", pieceDark: "#c98a1e", pw: 18, ph: 12, round: false },
+          { id: "pocachip", name: "포카칩", sub: "짭짤 바삭", bag: "#4d9a4d", bagLight: "#7fc96b", bagDark: "#35703a", label: "#2e6b34", deco: "chip", piece: "#f7dd9a", pieceLight: "#fff3c4", pieceDark: "#d9b45e", pw: 18, ph: 12, round: false },
+          { id: "jollypong", name: "죠리퐁", sub: "달콤 바삭", bag: "#c98a3d", bagLight: "#e8b269", bagDark: "#9a6220", label: "#8a4a12", deco: "puff", piece: "#e8c890", pieceLight: "#f7e3b8", pieceDark: "#b98d4e", pw: 12, ph: 12, round: true },
+          { id: "homerunball", name: "홈런볼", sub: "초코 달콤", bag: "#7a3b1e", bagLight: "#a85a2e", bagDark: "#54260f", label: "#6b2f14", deco: "ball", piece: "#8a4a24", pieceLight: "#c47c4a", pieceDark: "#54260f", pw: 14, ph: 14, round: true },
+          { id: "bbusyeo", name: "뿌셔뿌셔", sub: "뿌셔 먹자", bag: "#e05f14", bagLight: "#ff8a3d", bagDark: "#b3261a", label: "#b3261a", deco: "noodle", piece: "#f2c14e", pieceLight: "#ffe08a", pieceDark: "#c98a1e", pw: 16, ph: 10, round: false }
+        ];
+        var selectedSnack = SNACKS[0];
+        function snack() { return selectedSnack; }
+        function hasBatchim(word) { var c = word.charCodeAt(word.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; }
+        function eul(word) { return word + (hasBatchim(word) ? "을" : "를"); }
+        function eun(word) { return word + (hasBatchim(word) ? "은" : "는"); }
+        var LOOK_LINES = ["거기! 뭐 먹니?!", "입에 뭐야, 그거!", "누구야, 바스락 소리!", "{snack} 냄새가 나는데?"];
+        var SUDDEN_LINES = ["딱 걸렸지?!", "거기! 손 떼!", "바스락 소리 다 들렸어!", "또 뒤돌 줄 몰랐지?"];
+        var WARN_LINES = ["흠?", "…?", "뭐지?"];
+        var FAKE_LINES = ["…아니네.", "흠, 계속하자."];
+
+        var state = "ready"; // ready | playing | caught | clear | over
+        var teacher = "writing"; // writing | warning | looking
+        var holding = false;
+        var gameTime = 0;
+        var teacherUntil = 0;
+        var lookingSince = -1;
+        var fakeOut = false;
+        var suddenLook = false;   /* turned around with no warning */
+        var pendingDouble = false; /* will whip back around right after turning away */
+        var canDouble = true;
+        var score = 0, best = 0, level = 1, hearts = 3, bags = 0;
+        var eaten = 0; // 0..100
+        var timeLeft = 55, timeTotal = 55;
+        var comboTime = 0;
+        var freezeUntil = 0;
+        var lastCrunch = 0, lastChalk = 0, lastPiece = 0, lastFloat = 0;
+        var muted = false;
+        var chalkSolved = false;
+
+        /* positions (fractions of stage) filled by the renderer */
+        var mouthPos = { x: 0.47, y: 0.72 };
+        var bagPos = { x: 0.72, y: 0.8 };
+        var teacherHeadPos = { x: 0.42, y: 0.3 };
+
+        /* ---------- sound (synthesized) ---------- */
+        var AC = null;
+        function audio() {
+          if (!AC) {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) AC = new Ctx();
+          }
+          if (AC && AC.state === "suspended") AC.resume();
+          return AC;
+        }
+        function noiseBurst(dur, freq, gain, type) {
+          if (muted) return;
+          var ac = audio(); if (!ac) return;
+          var n = Math.floor(ac.sampleRate * dur);
+          var buf = ac.createBuffer(1, n, ac.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+          var src = ac.createBufferSource(); src.buffer = buf;
+          var f = ac.createBiquadFilter(); f.type = type || "bandpass"; f.frequency.value = freq; f.Q.value = 1.1;
+          var g = ac.createGain(); g.gain.value = gain;
+          src.connect(f); f.connect(g); g.connect(ac.destination);
+          src.start();
+        }
+        function tone(freq, dur, type, gain, slideTo, delay) {
+          if (muted) return;
+          var ac = audio(); if (!ac) return;
+          var t = ac.currentTime + (delay || 0);
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+          g.gain.setValueAtTime(gain || 0.12, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(ac.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+        function sndCrunch() { noiseBurst(0.09, 900 + Math.random() * 900, 0.22); noiseBurst(0.05, 2400, 0.1, "highpass"); }
+        function sndChalk() { noiseBurst(0.05, 5200, 0.028, "highpass"); }
+        function sndWarn() { tone(392, 0.16, "square", 0.05, 330); }
+        function sndSudden() { noiseBurst(0.12, 1600, 0.16, "highpass"); tone(880, 0.14, "square", 0.06, 1320); }
+        function sndCaught() { tone(660, 0.16, "square", 0.07); tone(520, 0.16, "square", 0.07, null, 0.14); tone(330, 0.34, "square", 0.08, 220, 0.28); }
+        function sndClear() { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, "square", 0.07, null, i * 0.11); }); }
+        function sndBell() { tone(1568, 0.5, "square", 0.06); tone(1568, 0.6, "square", 0.06, null, 0.35); }
+
+        /* ---------- BGM: original tiptoe chiptune loop, synthesized ----------
+           4 bars of 16th-note steps. Melody tiptoes on the 8ths over a
+           walking bass; volume ducks while the teacher is suspicious so
+           the crunch / warning cues stay audible. Starts on first tap
+           (browser autoplay rules), level-ups nudge the tempo up. */
+        var BGM_MELODY = [
+          72,0,76,0,79,0,76,0, 81,0,79,0,76,0,74,0,
+          76,0,74,0,72,0,74,0, 76,0,0,0,79,0,0,0,
+          72,0,76,0,79,0,76,0, 81,0,84,0,81,0,79,0,
+          76,0,74,0,71,0,74,0, 72,0,0,0,0,0,67,0
+        ];
+        var BGM_BASS = [48,55,57,55, 53,55,48,55, 48,55,57,55, 53,55,48,43];
+        var bgmGain = null, bgmTimer = null, bgmStep = 0, bgmNextTime = 0;
+        function bgmNote(midi, time, dur, type, vol) {
+          var ac = AC; if (!ac || !bgmGain) return;
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = type;
+          o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+          g.gain.setValueAtTime(vol, time);
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+          o.connect(g); g.connect(bgmGain);
+          o.start(time); o.stop(time + dur + 0.02);
+        }
+        function bgmTick() {
+          var ac = AC; if (!ac) return;
+          /* duck under danger / freeze moments */
+          var target = muted ? 0
+            : state === "caught" ? 0.25
+            : teacher === "looking" ? 0.4
+            : teacher === "warning" ? 0.65
+            : 1;
+          bgmGain.gain.setTargetAtTime(target, ac.currentTime, 0.08);
+          var bpm = 132 + Math.min(level - 1, 6) * 4;
+          var stepDur = 60 / bpm / 4;
+          while (bgmNextTime < ac.currentTime + 0.14) {
+            var step = bgmStep % 64;
+            var mel = BGM_MELODY[step];
+            if (mel) {
+              bgmNote(mel, bgmNextTime, stepDur * 1.9, "square", 0.045);
+              bgmNote(mel - 12, bgmNextTime, stepDur * 1.6, "triangle", 0.03);
+            }
+            if (step % 4 === 0) {
+              bgmNote(BGM_BASS[(step / 4) % 16], bgmNextTime, stepDur * 3.4, "triangle", 0.085);
+            }
+            if (step % 8 === 4) { /* soft woodblock tick on the off-beat */
+              bgmNote(88, bgmNextTime, 0.05, "sine", 0.018);
+            }
+            bgmStep += 1;
+            bgmNextTime += stepDur;
+          }
+        }
+        function startBgm() {
+          if (muted || bgmTimer) return;
+          var ac = audio(); if (!ac) return;
+          if (!bgmGain) {
+            bgmGain = ac.createGain();
+            bgmGain.gain.value = 0;
+            bgmGain.connect(ac.destination);
+          }
+          bgmStep = 0;
+          bgmNextTime = ac.currentTime + 0.06;
+          bgmTimer = setInterval(bgmTick, 30);
+          bgmTick();
+        }
+
+        /* ---------- helpers ---------- */
+        function rand(a, b) { return a + Math.random() * (b - a); }
+        function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+        function levelCfg() {
+          var l = level - 1;
+          return {
+            writeMin: Math.max(0.65, 1.35 - l * 0.11),
+            writeMax: Math.max(1.25, 2.7 - l * 0.2),
+            warn: Math.max(0.22, 0.42 - l * 0.03),
+            lookMin: 0.9,
+            lookMax: Math.max(1.2, 1.6 - l * 0.05),
+            fakeChance: Math.min(0.32, 0.1 + l * 0.03),
+            suddenChance: Math.min(0.45, 0.18 + l * 0.05),
+            doubleChance: Math.min(0.35, 0.08 + l * 0.04),
+            suddenGrace: Math.max(0.22, 0.32 - l * 0.015),
+            time: Math.max(36, 55 - l * 3)
+          };
+        }
+        function setSpeech(text, alert) {
+          if (!text) { speech.className = "speech"; return; }
+          speech.textContent = text;
+          speech.className = "speech show" + (alert ? " alert" : "");
+          placeSpeech();
+        }
+        function placeSpeech() {
+          var sw = stage.clientWidth, sh = stage.clientHeight;
+          var x = teacherHeadPos.x * sw + 26;
+          var y = teacherHeadPos.y * sh - 64;
+          x = Math.min(x, sw - speech.offsetWidth - 10);
+          y = Math.max(8, y);
+          speech.style.left = x + "px";
+          speech.style.top = y + "px";
+        }
+        function setTeacher(next, sudden) {
+          teacher = next;
+          stage.classList.toggle("writing", next === "writing");
+          stage.classList.toggle("warning", next === "warning");
+          stage.classList.toggle("looking", next === "looking");
+          var cfg = levelCfg();
+          if (next === "writing") {
+            suddenLook = false;
+            teacherUntil = gameTime + rand(cfg.writeMin, cfg.writeMax);
+            setSpeech("");
+          } else if (next === "warning") {
+            fakeOut = Math.random() < cfg.fakeChance;
+            /* warning length varies, so it can't be timed by feel */
+            teacherUntil = gameTime + cfg.warn * rand(0.8, 1.25);
+            setSpeech(pick(WARN_LINES), false);
+            sndWarn();
+          } else if (next === "looking") {
+            suddenLook = !!sudden;
+            lookingSince = gameTime;
+            teacherUntil = gameTime + rand(cfg.lookMin, cfg.lookMax);
+            setSpeech(pick(suddenLook ? SUDDEN_LINES : LOOK_LINES).replace("{snack}", snack().name), true);
+            if (suddenLook) sndSudden();
+          }
+        }
+        function comboMult() { return Math.min(5, 1 + Math.floor(comboTime / 1.6)); }
+        function updateHud() {
+          scoreVal.textContent = Math.floor(score).toLocaleString("ko-KR");
+          levelVal.textContent = level;
+          var h = "";
+          for (var i = 0; i < 3; i++) h += i < hearts ? "♥" : '<span class="lost">♥</span>';
+          heartsVal.innerHTML = h;
+          snackBar.style.width = eaten + "%";
+          snackPct.textContent = Math.floor(eaten) + "%";
+          timeBar.style.width = Math.max(0, (timeLeft / timeTotal) * 100) + "%";
+          timeVal.textContent = Math.ceil(Math.max(0, timeLeft)) + "초";
+          timeBarWrap.classList.toggle("low", timeLeft <= 10);
+          var mult = comboMult();
+          comboChip.classList.toggle("on", mult > 1 && state === "playing");
+          comboVal.textContent = "×" + mult;
+        }
+
+        function spawnPiece() {
+          var sw = stage.clientWidth, sh = stage.clientHeight;
+          var fromX = bagPos.x * sw, fromY = bagPos.y * sh;
+          var toX = mouthPos.x * sw + rand(-8, 8), toY = mouthPos.y * sh;
+          var el = document.createElement("div");
+          el.className = "piece";
+          var sk = snack();
+          el.style.width = sk.pw + "px"; el.style.height = sk.ph + "px";
+          el.style.borderRadius = sk.round ? "50%" : "0";
+          el.style.background = "linear-gradient(135deg, " + sk.pieceLight + " 0 40%, " + sk.piece + " 40% 75%, " + sk.pieceDark + " 75%)";
+          el.style.left = fromX + "px"; el.style.top = fromY + "px";
+          stage.appendChild(el);
+          var t0 = performance.now(), dur = 300;
+          (function anim(now) {
+            var p = Math.min(1, (now - t0) / dur);
+            var step = Math.round(p * 10) / 10;
+            var x = fromX + (toX - fromX) * step;
+            var y = fromY + (toY - fromY) * step - Math.sin(step * Math.PI) * 48;
+            el.style.transform = "translate(" + Math.round(x - fromX) + "px," + Math.round(y - fromY) + "px) rotate(" + Math.round(step * 4) * 90 + "deg)";
+            if (p < 1) requestAnimationFrame(anim); else el.remove();
+          })(t0);
+          for (var i = 0; i < 3; i++) {
+            var c = document.createElement("div");
+            c.className = "crumb";
+            c.style.left = toX + rand(-14, 14) + "px";
+            c.style.top = toY + rand(2, 10) + "px";
+            stage.appendChild(c);
+            (function (c) {
+              var s = performance.now(), dx = rand(-26, 26);
+              (function fall(now) {
+                var p = Math.min(1, (now - s) / 480);
+                var step = Math.round(p * 8) / 8;
+                c.style.transform = "translate(" + Math.round(dx * step) + "px," + Math.round(step * step * 58) + "px)";
+                c.style.opacity = 1 - p;
+                if (p < 1) requestAnimationFrame(fall); else c.remove();
+              })(s);
+            })(c);
+          }
+        }
+        function floatScore(text) {
+          var sw = stage.clientWidth, sh = stage.clientHeight;
+          var el = document.createElement("div");
+          el.className = "float-score";
+          el.textContent = text;
+          el.style.left = (mouthPos.x * sw + 34 + rand(-8, 8)) + "px";
+          el.style.top = (mouthPos.y * sh - 56) + "px";
+          stage.appendChild(el);
+          setTimeout(function () { el.remove(); }, 920);
+        }
+        function confetti() {
+          var colors = ["#f2821d", "#ffb340", "#7fc96b", "#e05f7a", "#4d8fc9", "#ffd94d"];
+          for (var i = 0; i < 46; i++) {
+            var el = document.createElement("div");
+            el.className = "confetti-piece";
+            var s = Math.round(rand(7, 14));
+            el.style.width = s + "px"; el.style.height = s + "px";
+            el.style.background = pick(colors);
+            el.style.left = rand(6, 92) + "%";
+            el.style.top = "-20px";
+            stage.appendChild(el);
+            (function (el) {
+              var start = performance.now(), dur = rand(1300, 2200), drift = rand(-70, 70);
+              (function fall(now) {
+                var p = Math.min(1, (now - start) / dur);
+                var step = Math.round(p * 24) / 24;
+                el.style.transform = "translate(" + Math.round(drift * step) + "px," + Math.round(step * (stage.clientHeight + 40)) + "px) rotate(" + Math.round(step * 6) * 90 + "deg)";
+                el.style.opacity = p > 0.8 ? (1 - p) * 5 : 1;
+                if (p < 1) requestAnimationFrame(fall); else el.remove();
+              })(start);
+            })(el);
+          }
+        }
+
+        /* ============================================================
+           PIXEL RENDERER
+           The scene is drawn on a low-resolution canvas and upscaled
+           with image-rendering: pixelated, so every rect below is a
+           chunky pixel block. Characters are drawn in "sprite units"
+           (u = one sprite pixel, in canvas pixels).
+           ============================================================ */
+        var W = 320, H = 200;
+        function resize() {
+          var r = stage.getBoundingClientRect();
+          var scale = 3;
+          W = Math.max(160, Math.round(r.width / scale));
+          H = Math.max(140, Math.round(r.height / scale));
+          if (canvas.width !== W || canvas.height !== H) {
+            canvas.width = W; canvas.height = H;
+          }
+          if (speech.classList.contains("show")) placeSpeech();
+        }
+        window.addEventListener("resize", resize);
+
+        function R(x, y, w, h, color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        }
+        /* sprite-unit rect: origin (ox,oy), unit u */
+        function S(ox, oy, u) {
+          return function (x, y, w, h, color) {
+            R(ox + x * u, oy + y * u, w * u, h * u, color);
+          };
+        }
+        function text(str, x, y, size, color, align) {
+          ctx.fillStyle = color;
+          ctx.font = size + 'px "Galmuri11", sans-serif';
+          ctx.textAlign = align || "left";
+          ctx.textBaseline = "top";
+          ctx.fillText(str, Math.round(x), Math.round(y));
+        }
+
+        var PAL = {
+          hairD: "#3a2618", hair: "#4a3220", hairL: "#6f4c2e",
+          skin: "#ffd9ae", skinS: "#f2b98a", blush: "#ff9d9d",
+          ink: "#2b2118", white: "#fffdf4",
+          purple: "#8b5fa6", purpleD: "#6d4485", purpleL: "#a87cc0",
+          cream: "#fff3d6", navy: "#3d4a63", navyD: "#2c3750",
+          blue: "#4d6fa5", blueD: "#3a5684", red: "#d63a4a", redD: "#a82334",
+          orange: "#f2821d", orangeD: "#c95e0e", orangeL: "#ffb340",
+          wood: "#c98f4e", woodD: "#9a6830", woodDD: "#7c5225", woodL: "#e0aa68"
+        };
+
+        function drawBackground(t) {
+          var horizon = Math.round(H * 0.64);
+          /* wall */
+          R(0, 0, W, horizon, "#f7e3b8");
+          /* wall dither dots */
+          ctx.fillStyle = "#efd29e";
+          for (var y = 4; y < horizon - 6; y += 10) {
+            for (var x = ((y / 10) % 2) * 6 + 3; x < W; x += 12) ctx.fillRect(x, y, 2, 2);
+          }
+          /* wainscot */
+          R(0, horizon - 8, W, 8, "#d9a86c");
+          R(0, horizon - 10, W, 2, PAL.woodD);
+          /* floor planks */
+          R(0, horizon, W, H - horizon, "#c99052");
+          for (var fy = horizon + 8; fy < H; fy += 9) R(0, fy, W, 2, "#a8743a");
+          ctx.fillStyle = "#a8743a";
+          for (var row = 0, yy = horizon; yy < H; yy += 9, row++) {
+            for (var xx = (row % 2) * 26 + 10; xx < W; xx += 52) ctx.fillRect(xx, yy, 2, 9);
+          }
+          R(0, horizon, W, 3, PAL.woodDD);
+
+          var narrow = W < 210;
+
+          /* window (left) */
+          if (!narrow) {
+            var wx = Math.round(W * 0.035), wy = Math.round(H * 0.07);
+            var ww = Math.max(34, Math.round(W * 0.15)), wh = Math.round(H * 0.4);
+            R(wx - 3, wy - 3, ww + 6, wh + 6, PAL.woodD);
+            R(wx, wy, ww, wh, "#aee3f7");
+            R(wx, wy + wh * 0.62, ww, wh * 0.38, "#8fd96b");
+            R(wx, wy + wh * 0.62, ww, 3, "#6fbf4d");
+            /* sun (square) + rays */
+            var sx = wx + ww - 15, sy = wy + 6;
+            R(sx, sy, 9, 9, "#ffd94d"); R(sx + 2, sy + 2, 5, 5, "#ffe98a");
+            R(sx + 3, sy - 4, 3, 3, "#ffd94d"); R(sx - 4, sy + 3, 3, 3, "#ffd94d"); R(sx + 10, sy + 3, 3, 3, "#ffd94d");
+            /* cloud drifting in steps */
+            var drift = Math.floor(t / 900) % 8;
+            var cx = wx + 5 + drift, cy = wy + Math.round(wh * 0.24);
+            R(cx, cy, 18, 5, PAL.white); R(cx + 4, cy - 4, 10, 4, PAL.white); R(cx + 2, cy + 5, 13, 3, "#e8f4fb");
+            /* frame cross + curtains */
+            R(wx + ww / 2 - 2, wy, 4, wh, PAL.woodD);
+            R(wx, wy + wh / 2 - 2, ww, 4, PAL.woodD);
+            R(wx - 3, wy - 3, 8, wh * 0.55, "#ff9db0");
+            R(wx + ww - 5, wy - 3, 8, wh * 0.55, "#ff9db0");
+            R(wx - 3, wy - 3, ww + 6, 6, "#ff8aa0");
+            ctx.fillStyle = "#e87a92";
+            for (var ci = 0; ci < 4; ci++) { ctx.fillRect(wx, wy + 6 + ci * 9, 2, 5); ctx.fillRect(wx + ww - 2, wy + 6 + ci * 9, 2, 5); }
+          }
+
+          /* blackboard */
+          var bw = Math.round(Math.min(W * (narrow ? 0.74 : 0.56), 230));
+          var bh = Math.round(H * 0.42);
+          var bx = Math.round((W - bw) / 2 + (narrow ? W * 0.05 : 0));
+          var by = Math.round(H * 0.055);
+          R(bx - 4, by - 4, bw + 8, bh + 8, PAL.woodD);
+          R(bx - 4, by - 4, bw + 8, 3, PAL.woodL);
+          R(bx, by, bw, bh, "#2e5d4b");
+          R(bx, by, bw, 4, "#38705a");
+          /* chalk smudges */
+          ctx.fillStyle = "rgba(255,255,255,.07)";
+          ctx.fillRect(bx + bw * 0.55, by + bh * 0.55, bw * 0.34, 7);
+          ctx.fillRect(bx + 10, by + bh * 0.78, bw * 0.3, 6);
+          var fs = Math.max(9, Math.min(13, Math.round(bw * 0.085)));
+          text("오늘의 수업", bx + 9, by + 6, fs + 2, "#f4fbf2");
+          R(bx + 9, by + 6 + fs + 5, fs * 5.2, 2, "rgba(255,255,255,.55)");
+          text("3×7=21", bx + 9, by + bh * 0.44, fs, "#e6f2e4");
+          text("8×6=48", bx + bw - 9, by + bh * 0.44, fs, "#e6f2e4", "right");
+          text("9×4=" + (chalkSolved ? "36" : "?"), bx + 9, by + bh * 0.44 + fs + 7, fs, "#ffe9a8");
+          if (bw > 150) text(eun(snack().name) + " 쉬는 시간에…", bx + bw - 10, by + bh - fs - 8, Math.max(9, fs - 2), "rgba(230,242,228,.75)", "right");
+          /* chalk tray + eraser + chalk */
+          R(bx - 2, by + bh + 6, bw + 4, 4, PAL.wood);
+          R(bx + bw - 34, by + bh + 1, 16, 5, "#5b4630");
+          R(bx + bw - 34, by + bh + 4, 16, 2, "#3d2f20");
+          R(bx + bw - 52, by + bh + 3, 11, 3, PAL.white);
+
+          /* clock (right, square pixel clock) */
+          if (!narrow) {
+            var kx = W - Math.round(W * 0.085) - 13, ky = Math.round(H * 0.06);
+            R(kx - 3, ky - 3, 32, 32, PAL.woodDD);
+            R(kx, ky, 26, 26, PAL.white);
+            R(kx + 11, ky + 2, 4, 3, PAL.ink); R(kx + 11, ky + 21, 4, 3, PAL.ink);
+            R(kx + 2, ky + 11, 3, 4, PAL.ink); R(kx + 21, ky + 11, 3, 4, PAL.ink);
+            /* hands: stepped diagonal */
+            for (var hi = 0; hi < 4; hi++) R(kx + 12 - hi * 2, ky + 12 - hi * 2, 3, 3, PAL.ink);
+            for (var mi = 0; mi < 5; mi++) R(kx + 12 + mi * 2, ky + 12 - mi, 3, 3, PAL.red);
+            R(kx + 11, ky + 11, 4, 4, PAL.ink);
+          }
+
+          /* poster (right) */
+          if (!narrow) {
+            var px = W - Math.round(W * 0.085) - 17, py = Math.round(H * 0.34);
+            R(px, py, 34, 42, PAL.white);
+            R(px, py, 34, 4, PAL.orange);
+            R(px, py + 38, 34, 4, PAL.orange);
+            text("급식", px + 17, py + 8, 13, "#c1440e", "center");
+            text("맛있게", px + 17, py + 23, 10, "#8a5a20", "center");
+          }
+
+          /* bunting flags top corners */
+          var flagCols = ["#ff8aa0", "#ffd94d", "#7fc96b", "#6bb8e8", "#c39bd8"];
+          for (var fi = 0; fi < 5; fi++) {
+            var fx = 4 + fi * 13, fy2 = 2 + Math.abs(fi - 2) * -1 + (fi % 2);
+            R(fx, fy2, 9, 3, flagCols[fi]);
+            R(fx + 2, fy2 + 3, 5, 3, flagCols[fi]);
+            R(fx + 4, fy2 + 6, 1, 3, flagCols[fi]);
+            var gx = W - 13 - fi * 13;
+            R(gx, fy2, 9, 3, flagCols[(fi + 2) % 5]);
+            R(gx + 2, fy2 + 3, 5, 3, flagCols[(fi + 2) % 5]);
+            R(gx + 4, fy2 + 6, 1, 3, flagCols[(fi + 2) % 5]);
+          }
+          return { horizon: horizon, board: { x: bx, y: by, w: bw, h: bh } };
+        }
+
+        /* ---- teacher: 24 x 36 sprite units, feet at bottomY ---- */
+        function drawTeacher(cx, bottomY, u, mode, t) {
+          var ox = Math.round(cx - 12 * u), oy = Math.round(bottomY - 36 * u);
+          var s = S(ox, oy, u);
+          var front = mode === "looking";
+          var bob = mode === "writing" ? (Math.floor(t / 380) % 2) : 0;
+
+          /* shadow */
+          R(cx - 11 * u, bottomY - 2, 22 * u, 4, "rgba(90,55,20,.3)");
+
+          /* legs + shoes */
+          s(8, 31, 3, 4, PAL.skin); s(13, 31, 3, 4, PAL.skin);
+          s(8, 33, 3, 2, PAL.white); s(13, 33, 3, 2, PAL.white);
+          s(7, 35, 5, 1.4, PAL.ink); s(12, 35, 5, 1.4, PAL.ink);
+          /* skirt */
+          s(7, 27, 10, 2, PAL.navy); s(6, 29, 12, 2, PAL.navy); s(6, 30.6, 12, 0.8, PAL.navyD);
+          /* cardigan body */
+          s(6, 17, 12, 11, PAL.purple);
+          s(6, 17, 2, 11, PAL.purpleD); s(16, 17, 2, 11, PAL.purpleD);
+          s(6, 26, 12, 2, PAL.purpleD);
+          if (front) {
+            /* cream inner + collar */
+            s(10, 17, 4, 9, PAL.cream);
+            s(9, 17, 2, 2, PAL.cream); s(13, 17, 2, 2, PAL.cream);
+            s(11, 20, 2, 1, PAL.orange); /* brooch */
+            s(8, 21, 1, 1, PAL.purpleL); s(15, 21, 1, 1, PAL.purpleL);
+            s(8, 24, 1, 1, PAL.purpleL); s(15, 24, 1, 1, PAL.purpleL);
+          } else {
+            s(8, 19, 8, 1, PAL.purpleL);
+            s(11, 22, 2, 3, PAL.purpleD); /* back bow */
+            s(9, 22, 2, 2, PAL.purpleL); s(13, 22, 2, 2, PAL.purpleL);
+          }
+
+          /* arms */
+          if (front) {
+            /* left arm pointing down-left with stick */
+            s(3, 18, 3, 3, PAL.purple); s(2, 20, 3, 3, PAL.purple); s(1, 22, 3, 3, PAL.purple);
+            s(0, 24, 3, 3, PAL.skin);
+            for (var i = 0; i < 7; i++) s(-1 - i, 26 + i, 1.4, 1.4, PAL.woodD);
+            /* right arm on hip */
+            s(18, 18, 3, 3, PAL.purple); s(19, 21, 3, 3, PAL.purple); s(18, 24, 3, 2, PAL.skin);
+          } else {
+            /* left arm down */
+            s(3, 18, 3, 6, PAL.purple); s(3, 24, 3, 3, PAL.skin);
+            /* right arm raised, writing on the board (2-frame) */
+            var hy = bob ? 9 : 11;
+            s(18, 17, 3, 3, PAL.purple);
+            s(19, 14, 3, 4, PAL.purple);
+            s(20, hy + 2, 3, 3, PAL.purple);
+            s(21, hy, 3, 3, PAL.skin);
+            s(23, hy - 2, 1.4, 3, PAL.white); /* chalk */
+            if (bob) { s(24.6, hy - 3, 1, 1, "rgba(255,255,255,.8)"); s(22, hy - 4, 1, 1, "rgba(255,255,255,.6)"); }
+          }
+
+          /* head */
+          var headShift = mode === "warning" ? 1 : 0;
+          var hx = headShift;
+          /* bun */
+          s(9 + hx, 0, 6, 2, PAL.hair); s(8 + hx, 1.4, 8, 2.4, PAL.hair);
+          s(10 + hx, 0.6, 3, 1, PAL.hairL);
+          s(14 + hx, 1, 2, 2, PAL.orange); /* hair tie */
+          /* hair mass */
+          s(5 + hx, 3, 14, 3, PAL.hair);
+          s(4 + hx, 5, 16, 9, PAL.hair);
+          s(5 + hx, 13, 14, 3, PAL.hair);
+          s(6 + hx, 4, 5, 1.4, PAL.hairL);
+          /* ears */
+          s(3 + hx, 10, 2, 3, PAL.skin); s(19 + hx, 10, 2, 3, PAL.skin);
+          if (front) {
+            /* face */
+            s(6, 6, 12, 9, PAL.skin);
+            s(7, 14.4, 10, 1.6, PAL.skin);
+            s(9, 15.6, 6, 1.2, PAL.skin);
+            /* fringe */
+            s(6, 5, 12, 2, PAL.hair);
+            s(6, 7, 3, 1.6, PAL.hair); s(10.5, 7, 3, 1.6, PAL.hair); s(15, 7, 3, 1.6, PAL.hair);
+            /* angry brows */
+            s(7, 9, 3, 1, PAL.ink); s(9, 9.8, 1.6, 1, PAL.ink);
+            s(14, 9, 3, 1, PAL.ink); s(13.4, 9.8, 1.6, 1, PAL.ink);
+            /* glasses */
+            ctx.strokeStyle = PAL.ink; ctx.lineWidth = Math.max(1.4, u * 0.55);
+            ctx.strokeRect(ox + 6.6 * u, oy + 9.8 * u, 4.4 * u, 3.6 * u);
+            ctx.strokeRect(ox + 13 * u, oy + 9.8 * u, 4.4 * u, 3.6 * u);
+            R(ox + 11 * u, oy + 11 * u, 2 * u, Math.max(1.4, u * 0.55), PAL.ink);
+            /* eyes */
+            s(8.2, 11, 1.8, 2.2, PAL.ink); s(14.6, 11, 1.8, 2.2, PAL.ink);
+            s(8.2, 11, 0.8, 0.8, PAL.white); s(14.6, 11, 0.8, 0.8, PAL.white);
+            /* blush + shouting mouth */
+            s(6.6, 13, 2.4, 1.4, PAL.blush); s(15, 13, 2.4, 1.4, PAL.blush);
+            s(10.4, 13.6, 3.2, 2.6, "#8a3324");
+            s(10.4, 13.6, 3.2, 0.9, PAL.white);
+            s(11.2, 15.2, 1.6, 1, "#e87a92");
+          } else {
+            /* back of head: hair sheen + nape */
+            s(7 + hx, 7, 4, 1.6, PAL.hairL);
+            s(6 + hx, 10, 3, 1.4, PAL.hairL);
+            s(10 + hx, 15, 4, 2, PAL.skin); /* neck */
+            if (mode === "warning") {
+              /* cheek peeking as she half-turns */
+              s(18 + hx, 9, 2.4, 5, PAL.skin);
+              s(19 + hx, 11, 1.2, 1.6, PAL.ink);
+            }
+          }
+          teacherHeadPos.x = cx / W;
+          teacherHeadPos.y = (oy + 4 * u) / H;
+
+          if (mode === "warning") {
+            /* pixel "!" */
+            var ex = ox + 22 * u, ey = oy - 3 * u + (Math.floor(t / 200) % 2) * u;
+            R(ex, ey, 2.4 * u, 5 * u, "#f0a500");
+            R(ex, ey + 6.2 * u, 2.4 * u, 2.2 * u, "#f0a500");
+          }
+        }
+
+        /* ---- classmate (back view): 18 x 22 units ---- */
+        function drawMate(cx, bottomY, u, hairColor, hairLight, longHair, uniform) {
+          var ox = Math.round(cx - 9 * u), oy = Math.round(bottomY - 22 * u);
+          var s = S(ox, oy, u);
+          R(cx - 10 * u, bottomY - 2, 20 * u, 4, "rgba(90,55,20,.28)");
+          /* body */
+          s(3, 13, 12, 6, uniform);
+          s(3, 13, 12, 1.6, "rgba(255,255,255,.25)");
+          s(1, 14, 3, 5, uniform); s(14, 14, 3, 5, uniform);
+          s(1, 19, 3, 2, PAL.skin); s(14, 19, 3, 2, PAL.skin);
+          /* head from behind */
+          s(4, 1, 10, 2, hairColor);
+          s(3, 3, 12, longHair ? 11 : 8, hairColor);
+          if (longHair) { s(4, 13, 10, 2, hairColor); }
+          else { s(5, 10, 8, 2, PAL.skin); }
+          s(5, 3, 4, 1.4, hairLight);
+          s(2, 7, 1.6, 3, PAL.skin); s(14.4, 7, 1.6, 3, PAL.skin);
+          if (longHair) { s(12, 2, 3, 3, PAL.red); s(13, 3, 1, 1, PAL.orangeL); }
+          /* desk */
+          s(-2, 19, 22, 2.4, PAL.woodL);
+          s(-2, 21.4, 22, 1.6, PAL.woodD);
+          s(0, 23, 2.4, 4, PAL.woodDD); s(15.6, 23, 2.4, 4, PAL.woodDD);
+          /* book on desk */
+          s(11, 17.4, 6, 1.8, PAL.white); s(11, 17.4, 6, 0.8, "#b9c4d6");
+        }
+
+        /* ---- player student: 28 x 32 units, waist cut by desk ---- */
+        function drawStudent(cx, bottomY, u, expr, eating, t) {
+          var chew = eating && Math.floor(t / 180) % 2 === 0;
+          var bobY = eating ? (chew ? 1.5 : 0) : Math.floor(t / 700) % 2;
+          var ox = Math.round(cx - 14 * u), oy = Math.round(bottomY - 32 * u + bobY);
+          var s = S(ox, oy, u);
+
+          /* body / uniform */
+          s(6, 21, 16, 3, PAL.blue);
+          s(4, 23, 20, 9, PAL.blue);
+          s(4, 23, 3, 9, PAL.blueD); s(21, 23, 3, 9, PAL.blueD);
+          /* collar + ribbon */
+          s(10, 20, 8, 2, PAL.white);
+          s(11, 22, 6, 2, PAL.white);
+          s(12.6, 22.4, 2.8, 2.2, PAL.red);
+          s(11, 24.4, 2.6, 2.6, PAL.red); s(14.4, 24.4, 2.6, 2.6, PAL.red);
+          s(13.2, 24.6, 1.6, 3.4, PAL.redD);
+
+          /* left arm (down) */
+          s(1, 23, 4, 6, PAL.blue); s(1, 29, 4, 3, PAL.skin);
+          /* right arm */
+          if (eating) {
+            /* raised to mouth, holding a snack chunk */
+            s(23, 23, 4, 4, PAL.blue);
+            s(22, 19, 4, 5, PAL.blue);
+            s(20, 16, 4, 4, PAL.skin);
+            s(18.6, 13.6, 4.4, 3.2, snack().piece);
+            s(19.4, 13.6, 2, 1.4, snack().pieceLight);
+            s(18.6, 15.6, 1.4, 1.2, snack().pieceDark);
+          } else {
+            s(23, 23, 4, 6, PAL.blue); s(23, 29, 4, 3, PAL.skin);
+          }
+
+          /* bob hair (back mass) */
+          s(6, 0, 16, 2, PAL.hairD);
+          s(4, 2, 20, 3, PAL.hairD);
+          s(3, 5, 22, 11, PAL.hairD);
+          s(4, 15, 20, 3, PAL.hairD);
+          s(6, 1, 6, 1.4, "#5f422c");
+          s(4, 6, 2, 6, "#54382a");
+          /* ears */
+          s(5, 10, 2, 3, PAL.skin); s(21, 10, 2, 3, PAL.skin);
+          /* face */
+          s(7, 5, 14, 11, PAL.skin);
+          s(8, 15.4, 12, 1.6, PAL.skin);
+          s(10, 16.6, 8, 1.4, PAL.skin);
+          s(12, 17.6, 4, 2.6, PAL.skinS); /* neck */
+          /* side hair over face edges */
+          s(5, 5, 3, 12, PAL.hairD); s(20, 5, 3, 12, PAL.hairD);
+          s(6, 16, 2, 2, PAL.hairD); s(20, 16, 2, 2, PAL.hairD);
+          /* fringe scallops */
+          s(7, 4, 14, 2.4, PAL.hairD);
+          s(7.6, 6.4, 3.4, 1.8, PAL.hairD);
+          s(12.3, 6.4, 3.4, 1.8, PAL.hairD);
+          s(17, 6.4, 3.4, 1.8, PAL.hairD);
+          /* orange flower pin */
+          s(20.6, 3.4, 2, 2, PAL.orange); s(19.6, 4.4, 4, 2, PAL.orange);
+          s(20.6, 6.4, 2, 2, PAL.orange); s(21.2, 5, 1, 1, "#ffd94d");
+
+          /* puffed cheeks while eating */
+          if (eating) { s(6.4, 11.6, 2.4, 3.6, PAL.skin); s(19.2, 11.6, 2.4, 3.6, PAL.skin); }
+
+          /* eyes */
+          if (expr === "scared") {
+            s(9, 9.6, 3.4, 3.4, PAL.white); s(15.6, 9.6, 3.4, 3.4, PAL.white);
+            s(10, 9.8, 1.8, 1.8, PAL.ink); s(16.6, 9.8, 1.8, 1.8, PAL.ink);
+            /* raised brows */
+            s(9, 8.2, 3.4, 1, PAL.ink); s(15.6, 8.2, 3.4, 1, PAL.ink);
+            /* sweat drop */
+            var sw2 = Math.floor(t / 160) % 3;
+            s(23.4, 6 + sw2, 1.8, 2.6, "#7fc4e8");
+            s(23.8, 5 + sw2, 1, 1.2, "#aee3f7");
+          } else if (eating) {
+            /* happy closed eyes (∩ ∩) */
+            s(9.2, 10.6, 3, 1.2, PAL.ink); s(9.2, 9.8, 1, 1, PAL.ink); s(11.2, 9.8, 1, 1, PAL.ink);
+            s(15.8, 10.6, 3, 1.2, PAL.ink); s(15.8, 9.8, 1, 1, PAL.ink); s(17.8, 9.8, 1, 1, PAL.ink);
+          } else {
+            s(9.8, 9.8, 2.2, 3.2, PAL.ink); s(16, 9.8, 2.2, 3.2, PAL.ink);
+            s(9.8, 9.8, 1, 1.2, PAL.white); s(16, 9.8, 1, 1.2, PAL.white);
+            s(8.8, 9.4, 1, 1, PAL.ink); s(18.2, 9.4, 1, 1, PAL.ink); /* lashes */
+          }
+          /* blush */
+          s(7.8, 12.8, 3, 1.8, PAL.blush);
+          s(17.2, 12.8, 3, 1.8, PAL.blush);
+          /* mouth */
+          if (eating) {
+            if (chew) {
+              s(11.8, 13.8, 4.4, 3.4, "#8a3324");
+              s(11.8, 13.8, 4.4, 1.1, PAL.white);
+              s(12.8, 15.8, 2.4, 1.4, "#e87a92");
+            } else {
+              s(12.2, 14.2, 3.6, 1.6, "#8a4a2b");
+              s(12.8, 13.6, 2.4, 0.9, PAL.blush);
+            }
+          } else if (expr === "scared") {
+            s(12.9, 14, 2.2, 2.2, "#8a3324");
+          } else {
+            s(12.4, 14, 1.2, 1, "#8a4a2b"); s(13.6, 14.8, 1.2, 1, "#8a4a2b"); s(14.8, 14, 1.2, 1, "#8a4a2b");
+          }
+          mouthPos.x = cx / W;
+          mouthPos.y = (oy + 14.6 * u) / H;
+        }
+
+        /* ---- snack bag ---- */
+        function drawBag(cx, bottomY, w, t, eating) {
+          var h = Math.round(w * 1.22);
+          var bob = eating ? (Math.floor(t / 150) % 2) * -2 : 0;
+          var sk = snack();
+          var x = Math.round(cx - w / 2), y = Math.round(bottomY - h + bob);
+          R(x + 3, bottomY - 3, w - 4, 4, "rgba(90,55,20,.3)");
+          /* crimps */
+          for (var i = 0; i < w; i += 6) {
+            R(x + i, y, 3, 5, sk.bagDark); R(x + i + 3, y, 3, 5, sk.bag);
+            R(x + i, y + h - 5, 3, 5, sk.bagDark); R(x + i + 3, y + h - 5, 3, 5, sk.bag);
+          }
+          /* body with stepped shading */
+          R(x, y + 5, w, h - 10, sk.bag);
+          R(x, y + 5, 5, h - 10, sk.bagLight);
+          R(x + w - 6, y + 5, 6, h - 10, sk.bagDark);
+          R(x, y + 5, w, 3, sk.bagLight);
+          /* cream label (stepped oval) */
+          var lw = w * 0.88, lh = h * 0.48;
+          var lx = x + (w - lw) / 2, ly = y + h * 0.2;
+          R(lx + 5, ly, lw - 10, lh, PAL.cream);
+          R(lx, ly + 5, lw, lh - 10, PAL.cream);
+          R(lx + 3, ly + 3, lw - 6, lh - 6, PAL.cream);
+          var fs = Math.max(9, Math.round(w * (sk.name.length >= 4 ? 0.21 : 0.25)));
+          text(sk.name, x + w / 2, ly + lh * 0.06, fs, sk.label, "center");
+          text(sk.sub, x + w / 2, ly + lh * 0.6, Math.max(7, fs * 0.5), "#8a5a20", "center");
+          /* snack pixels along the bottom of the bag */
+          var py = y + h * 0.76;
+          [0.3, 0.5, 0.7].forEach(function (f) {
+            var px2 = x + w * f - 4;
+            if (sk.deco === "sun") {
+              R(px2 + 1, py, 6, 6, "#ffd94d"); R(px2 + 3, py - 2, 2, 2, "#ffd94d");
+              R(px2 - 1, py + 2, 2, 2, "#ffd94d"); R(px2 + 7, py + 2, 2, 2, "#ffd94d");
+              R(px2 + 2, py + 2, 2, 2, "#fff3c4");
+            } else if (sk.deco === "chip") {
+              R(px2, py + 1, 9, 4, "#f7dd9a"); R(px2 + 2, py, 5, 6, "#f7dd9a");
+              R(px2 + 2, py + 2, 2, 2, "#d9b45e"); R(px2 + 6, py + 3, 2, 2, "#d9b45e");
+            } else if (sk.deco === "puff") {
+              R(px2 + 1, py, 6, 6, "#e8c890"); R(px2, py + 1, 8, 4, "#e8c890");
+              R(px2 + 2, py + 1, 2, 2, "#f7e3b8"); R(px2 + 5, py + 4, 2, 2, "#b98d4e");
+            } else if (sk.deco === "ball") {
+              R(px2 + 1, py, 6, 7, "#8a4a24"); R(px2, py + 1, 8, 5, "#8a4a24");
+              R(px2 + 2, py + 1, 2, 2, "#e8b269");
+            } else if (sk.deco === "noodle") {
+              R(px2, py + 1, 3, 2, "#f2c14e"); R(px2 + 3, py + 3, 3, 2, "#f2c14e");
+              R(px2 + 6, py + 1, 3, 2, "#f2c14e"); R(px2 + 1, py + 5, 7, 2, "#d9a83d");
+            } else {
+              R(px2 + 1, py, 6, 4, "#e8c890"); R(px2, py + 2, 8, 5, "#deb87a");
+              R(px2 + 2, py + 3, 2, 2, "#b98d4e"); R(px2 + 5, py + 5, 2, 2, "#b98d4e");
+            }
+          });
+          /* remaining fill bar */
+          var remain = Math.max(0, 100 - eaten) / 100;
+          R(x + 5, y + h - 12, w - 10, 5, "rgba(90,35,0,.55)");
+          R(x + 5, y + h - 12, (w - 10) * remain, 5, "#ffe08a");
+          bagPos.x = cx / W;
+          bagPos.y = (y + 6) / H;
+        }
+
+        function drawScene(t) {
+          ctx.imageSmoothingEnabled = false;
+          var bg = drawBackground(t);
+          var narrow = W < 210;
+          var eating = holding && state === "playing";
+          var expr = (teacher === "looking" || teacher === "warning" || state === "caught") ? "scared" : "normal";
+
+          /* teacher in front of board */
+          var teacherU = Math.min(H * 0.0138, W * 0.0165);
+          var teacherCx = W * (narrow ? 0.37 : 0.36);
+          var teacherFeet = H * 0.68;
+          drawTeacher(teacherCx, teacherFeet, teacherU, teacher, t);
+
+          /* classmates */
+          var mateU = Math.min(H * 0.0095, W * 0.012);
+          var mateFeet = H * 0.84;
+          drawMate(W * 0.15, mateFeet, mateU, "#54381f", "#7a5636", true, "#b5536b");
+          drawMate(W * 0.87, mateFeet, mateU, PAL.hairD, "#5f422c", false, PAL.blue);
+          if (!narrow) {
+            drawMate(W * 0.27, H * 0.78, mateU * 0.82, PAL.hairD, "#5f422c", false, "#5a7d5a");
+            drawMate(W * 0.76, H * 0.78, mateU * 0.82, "#2e2a3a", "#4a4460", true, "#7a6ba5");
+          }
+
+          /* player */
+          var playerU = Math.min(H * 0.0165, W * 0.018);
+          var deskTop = H * 0.91;
+          var playerCx = W * 0.5;
+          drawStudent(playerCx, deskTop + 14 * playerU * 0.32, playerU, expr, eating, t);
+
+          /* foreground desk */
+          var deskW = Math.min(W * 0.94, playerU * 46);
+          var deskX = (W - deskW) / 2;
+          R(deskX, deskTop, deskW, H - deskTop, PAL.wood);
+          R(deskX, deskTop, deskW, 5, PAL.woodL);
+          R(deskX, deskTop + 5, deskW, 3, PAL.woodD);
+          for (var i = 0; i < 5; i++) R(deskX + 12 + i * (deskW / 5), deskTop + 12, deskW / 7, 2, "rgba(124,82,37,.5)");
+          R(deskX, H - 4, deskW, 4, PAL.woodDD);
+
+          /* open book (left of player) */
+          if (!narrow) {
+            var bkW = playerU * 13, bkH = playerU * 4.4;
+            var bkX = deskX + deskW * 0.06, bkY = deskTop - bkH + 4;
+            R(bkX - 3, bkY + 3, bkW + 6, bkH, PAL.redD);
+            R(bkX, bkY, bkW / 2 - 2, bkH, PAL.white);
+            R(bkX + bkW / 2 + 2, bkY, bkW / 2 - 2, bkH, "#fff6e0");
+            ctx.fillStyle = "#b9c4d6";
+            for (var li = 0; li < 3; li++) {
+              ctx.fillRect(bkX + 5, bkY + 5 + li * (bkH / 3.4), bkW / 2 - 12, 2);
+              ctx.fillRect(bkX + bkW / 2 + 7, bkY + 5 + li * (bkH / 3.4), bkW / 2 - 12, 2);
+            }
+          }
+
+          /* snack bag on desk (right) */
+          var bagW = Math.max(26, playerU * 11.5);
+          var bagCx = Math.min(W - bagW / 2 - 4, playerCx + playerU * 17);
+          drawBag(bagCx, deskTop + 6, bagW, t, eating);
+
+          /* pencil */
+          R(deskX + deskW * 0.3, deskTop + 9, 22, 4, "#ffd94d");
+          R(deskX + deskW * 0.3 + 22, deskTop + 9, 5, 4, PAL.skin);
+          R(deskX + deskW * 0.3 + 27, deskTop + 10, 3, 2, PAL.ink);
+          R(deskX + deskW * 0.3 - 5, deskTop + 9, 5, 4, "#ff9db0");
+        }
+
+        /* ---------- game flow ---------- */
+        function startLevel() {
+          var cfg = levelCfg();
+          eaten = 0; comboTime = 0;
+          timeTotal = cfg.time; timeLeft = cfg.time;
+          state = "playing";
+          chalkSolved = false;
+          pendingDouble = false; canDouble = true; suddenLook = false;
+          setTeacher("writing");
+          teacherUntil = gameTime + rand(1.6, 2.6);
+          updateHud();
+        }
+        function startGame() {
+          audio();
+          startBgm();
+          score = 0; level = 1; hearts = 3; bags = 0;
+          startOverlay.hidden = true;
+          endOverlay.hidden = true;
+          startLevel();
+        }
+        function caught() {
+          hearts -= 1;
+          comboTime = 0;
+          state = "caught";
+          freezeUntil = gameTime + 1.5;
+          setSpeech("잡았다! " + snack().name + " 압수!", true);
+          stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+          sndCaught();
+          if (navigator.vibrate) navigator.vibrate(120);
+          updateHud();
+        }
+        function levelClear() {
+          bags += 1;
+          var bonus = Math.ceil(timeLeft) * 10;
+          score += bonus;
+          state = "clear";
+          freezeUntil = gameTime + 2.1;
+          chalkSolved = true;
+          setSpeech("…다들 잘했어요.", false);
+          floatScore("+" + bonus);
+          confetti();
+          sndClear();
+          updateHud();
+        }
+        function gameOver(reason) {
+          state = "over";
+          holding = false;
+          eatBtn.classList.remove("held");
+          stage.classList.remove("eating");
+          best = Math.max(best, Math.floor(score));
+          document.getElementById("endTitle").textContent = reason === "time" ? "수업 끝!" : "들켰다!";
+          document.getElementById("endMsg").textContent = reason === "time"
+            ? "종이 쳐서 " + eul(snack().name) + " 다 못 먹었어요…"
+            : "선생님한테 " + eul(snack().name) + " 뺏겼어요…";
+          document.getElementById("endScore").textContent = Math.floor(score).toLocaleString("ko-KR") + "점";
+          document.getElementById("endLevel").textContent = "레벨 " + level + " 도달";
+          document.getElementById("endBags").textContent = snack().name + " " + bags + "봉지 완식";
+          document.getElementById("endBest").textContent = "최고 " + best.toLocaleString("ko-KR") + "점";
+          if (reason === "time") sndBell();
+          setTimeout(function () { endOverlay.hidden = false; }, 650);
+          updateHud();
+        }
+
+        /* ---------- main loop ---------- */
+        var lastNow = performance.now();
+        function loop(now) {
+          requestAnimationFrame(loop);
+          drawScene(now);
+          var dt = Math.min(0.05, (now - lastNow) / 1000);
+          lastNow = now;
+          if (state === "ready" || state === "over") return;
+          gameTime += dt;
+
+          if (state === "caught" || state === "clear") {
+            stage.classList.remove("eating");
+            if (gameTime >= freezeUntil) {
+              if (state === "caught") {
+                if (hearts <= 0) { gameOver("caught"); return; }
+                state = "playing";
+                pendingDouble = false; canDouble = true;
+                setTeacher("writing");
+                teacherUntil = gameTime + rand(1.8, 2.8);
+              } else {
+                level += 1;
+                startLevel();
+              }
+            }
+            return;
+          }
+
+          timeLeft -= dt;
+          if (timeLeft <= 0) { timeLeft = 0; updateHud(); gameOver("time"); return; }
+
+          if (gameTime >= teacherUntil) {
+            var cfg = levelCfg();
+            if (teacher === "writing") {
+              if (pendingDouble) {
+                /* she only pretended to turn back to the board */
+                pendingDouble = false;
+                setTeacher("looking", true);
+              } else if (Math.random() < cfg.suddenChance) {
+                /* no "뭐지?" — straight around */
+                setTeacher("looking", true);
+              } else setTeacher("warning");
+            } else if (teacher === "warning") {
+              if (fakeOut) {
+                canDouble = true;
+                setTeacher("writing");
+                setSpeech(pick(FAKE_LINES), false);
+                setTimeout(function () { if (teacher === "writing" && state === "playing") setSpeech(""); }, 900);
+              } else setTeacher("looking");
+            } else if (canDouble && Math.random() < cfg.doubleChance) {
+              /* turns back to the board, then whips around again almost at once */
+              canDouble = false;
+              pendingDouble = true;
+              setTeacher("writing");
+              teacherUntil = gameTime + rand(0.45, 0.8);
+            } else {
+              canDouble = true;
+              setTeacher("writing");
+            }
+          }
+          if (teacher === "writing" && now - lastChalk > 260) { lastChalk = now; sndChalk(); }
+
+          var eating = holding;
+          stage.classList.toggle("eating", eating);
+          if (eating) {
+            /* a warned turn is on you fast; a sudden one gives a beat to react */
+            var grace = suddenLook ? levelCfg().suddenGrace : 0.14;
+            if (teacher === "looking" && gameTime - lookingSince > grace) { caught(); return; }
+            /* crunching gives you away: she turns sooner the longer you eat */
+            if (teacher === "writing" && !pendingDouble) teacherUntil -= dt * 0.35;
+            comboTime += dt;
+            var rate = 7.8;
+            var gain = Math.min(rate * dt, 100 - eaten);
+            eaten += gain;
+            score += gain * 10 * comboMult();
+            if (now - lastCrunch > 190) { lastCrunch = now; sndCrunch(); }
+            if (now - lastPiece > 240) { lastPiece = now; spawnPiece(); }
+            if (comboMult() > 1 && now - lastFloat > 850) { lastFloat = now; floatScore("×" + comboMult() + " 콤보!"); }
+            if (eaten >= 100) { eaten = 100; updateHud(); levelClear(); return; }
+          } else {
+            comboTime = 0;
+          }
+          updateHud();
+        }
+
+        /* ---------- input ---------- */
+        function press(e) {
+          if (state !== "playing" && state !== "caught" && state !== "clear") return;
+          if (e && e.cancelable) e.preventDefault();
+          holding = true;
+          eatBtn.classList.add("held");
+          audio();
+        }
+        function release() {
+          holding = false;
+          eatBtn.classList.remove("held");
+        }
+        eatBtn.addEventListener("pointerdown", function (e) { eatBtn.setPointerCapture(e.pointerId); press(e); });
+        eatBtn.addEventListener("pointerup", release);
+        eatBtn.addEventListener("pointercancel", release);
+        stage.addEventListener("pointerdown", function (e) {
+          if (e.target.closest(".overlay") || e.target.closest("button")) return;
+          press(e);
+        });
+        window.addEventListener("pointerup", release);
+        window.addEventListener("pointercancel", release);
+        window.addEventListener("blur", release);
+        stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        eatBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+        window.addEventListener("keydown", function (e) {
+          if (e.code === "Space" || e.code === "Enter") {
+            if ((state === "ready" || state === "over") && e.target.closest && e.target.closest("button")) return;
+            if (state === "ready") { e.preventDefault(); startGame(); return; }
+            if (state === "over" && !endOverlay.hidden) { e.preventDefault(); startGame(); return; }
+            if (!e.repeat) press(e);
+            e.preventDefault();
+          }
+        });
+        window.addEventListener("keyup", function (e) {
+          if (e.code === "Space" || e.code === "Enter") release();
+        });
+
+        document.getElementById("startBtn").addEventListener("click", startGame);
+        document.getElementById("retryBtn").addEventListener("click", startGame);
+        var muteBtn = document.getElementById("muteBtn");
+        muteBtn.addEventListener("click", function () {
+          muted = !muted;
+          muteBtn.textContent = muted ? "×" : "♪";
+          muteBtn.setAttribute("aria-label", muted ? "소리 켜기" : "소리 끄기");
+          if (!muted) startBgm(); /* unmuting also kicks the BGM off */
+          else if (bgmGain && AC) bgmGain.gain.setTargetAtTime(0, AC.currentTime, 0.03);
+        });
+        /* first tap anywhere (snack pick, start, …) starts the BGM */
+        window.addEventListener("pointerdown", function () { startBgm(); });
+
+        /* ---------- snack picker ---------- */
+        var snackGrid = document.getElementById("snackGrid");
+        function applySnack() {
+          var name = snack().name;
+          document.getElementById("titleSnack").textContent = name;
+          document.getElementById("introSnack").textContent = name;
+          document.getElementById("howtoSnack").textContent = eul(name);
+          document.getElementById("meterSnack").textContent = name;
+          eatBtn.setAttribute("aria-label", "꾹 눌러서 " + name + " 먹기");
+          document.title = "선생님 몰래 " + name + " 먹기";
+          Array.prototype.forEach.call(snackGrid.children, function (btn) {
+            btn.setAttribute("aria-pressed", btn.getAttribute("data-snack") === snack().id ? "true" : "false");
+          });
+        }
+        SNACKS.forEach(function (sk) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "snack-btn";
+          btn.setAttribute("data-snack", sk.id);
+          btn.setAttribute("aria-pressed", sk === selectedSnack ? "true" : "false");
+          btn.setAttribute("aria-label", sk.name + " 고르기");
+          btn.style.setProperty("--bag", sk.bag);
+          btn.style.setProperty("--bag-dark", sk.bagDark);
+          var icon = document.createElement("span");
+          icon.className = "bag-icon";
+          icon.setAttribute("aria-hidden", "true");
+          icon.appendChild(document.createElement("i"));
+          var label = document.createElement("span");
+          label.textContent = sk.name;
+          btn.appendChild(icon);
+          btn.appendChild(label);
+          btn.addEventListener("click", function () {
+            selectedSnack = sk;
+            applySnack();
+            tone(880, 0.08, "square", 0.045, 1175);
+          });
+          snackGrid.appendChild(btn);
+        });
+        document.getElementById("changeSnackBtn").addEventListener("click", function () {
+          endOverlay.hidden = true;
+          startOverlay.hidden = false;
+          state = "ready";
+          eaten = 0; timeLeft = timeTotal = 55; comboTime = 0;
+          teacher = "writing";
+          stage.classList.remove("looking", "warning");
+          stage.classList.add("writing");
+          setSpeech("");
+          updateHud();
+        });
+        applySnack();
+
+        resize();
+        updateHud();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
